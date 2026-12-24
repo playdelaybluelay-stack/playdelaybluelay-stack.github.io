@@ -1,9 +1,10 @@
 *.swp
 .DS_Store
 
-public/
-resources/
-.hugo_build.lock
+node_modules/
+dist/
+dist-fixture/
+.astro/
 
 docs/
 .superpowers/
