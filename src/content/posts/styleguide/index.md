@@ -73,7 +73,7 @@ queue-0                 0/1     CrashLoopBackOff   4
   timeout: 30s
 ```
 
-```go {hl_lines=[3]}
+```go
 func route(t Task) Backend {
 	if t.Interactive {
 		return Subscription
