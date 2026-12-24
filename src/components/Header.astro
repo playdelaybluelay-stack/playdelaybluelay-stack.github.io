@@ -1,5 +1,5 @@
 ---
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { site } from "@/lib/site";
 
 interface Props {
@@ -19,7 +19,7 @@ const { active, hasPosts } = Astro.props;
         <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"></path>
       </svg>
     </button>
-    <Button asChild><a href="/resume/" aria-current={active === "resume" ? "page" : undefined}>Resume</a></Button>
+    <a href="/resume/" class={buttonVariants()} aria-current={active === "resume" ? "page" : undefined}>Resume</a>
   </nav>
 </header>
 

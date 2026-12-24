@@ -1,6 +1,6 @@
 import { z } from "astro/zod";
+import { POST_KINDS } from "@/lib/format";
 
-export const POST_KINDS = ["설계", "트러블슈팅", "개념", "회고"] as const;
 
 const article = {
   title: z.string(),

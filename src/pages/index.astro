@@ -1,0 +1,63 @@
+---
+import { getCollection } from "astro:content";
+import ArticleList from "@/components/ArticleList";
+import Rings from "@/components/Rings.astro";
+import Base from "@/layouts/Base.astro";
+import { getArticles } from "@/lib/content";
+import { formatPeriod, sortProjects } from "@/lib/format";
+
+const projects = sortProjects(await getCollection("projects"));
+const articles = await getArticles();
+---
+
+<Base>
+  <section class="hero">
+    <div class="in">
+      <h1>Why? How!</h1>
+      <p class="lead">클라우드 인프라를 직접 설계하고 운영하며<br />선택 이유와 학습 과정을 기록</p>
+    </div>
+    <Rings />
+  </section>
+
+  <section class="in g s" id="projects" aria-labelledby="projects-title">
+    <h2 id="projects-title">Projects</h2>
+    <ul>
+      {
+        projects.map(({ id, data }) => (
+          <li>
+            <a class="row p" href={`/projects/${id}/`}>
+              <div>
+                <h3>{data.title}</h3>
+                <p>{data.summary}</p>
+              </div>
+              <small>{data.status === "active" ? "in-progress" : formatPeriod(data.started, data.ended)}</small>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    articles.length > 0 && (
+      <section class="in g s" id="posts" aria-labelledby="posts-title">
+        <h2 id="posts-title">Articles</h2>
+        <div>
+          <noscript><style is:inline>[role="tablist"] {"{display:none!important}"}</style></noscript>
+          <ArticleList articles={articles} pageSize={20} client:idle />
+        </div>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .hero { position: relative; height: 404px; overflow-x: clip; }
+  .hero .in { padding-top: 104px; }
+  h1 { font-size: 32px; line-height: 1.4; }
+  @media (width < 720px) {
+    .hero { height: auto; }
+    .hero .in { padding-top: 44px; }
+    h1 { font-size: 26px; }
+  }
+</style>

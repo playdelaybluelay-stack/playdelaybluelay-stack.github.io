@@ -1,0 +1,43 @@
+---
+const label = "도구 네 개의 요청이 게이트웨이를 거쳐 Claude 구독, Codex 구독, 로컬 모델로 나뉘는 그림";
+const tenants = ["대화형 비서", "활동 기록 분석", "공고 문서 구조화", "문서 작성 보조"];
+---
+
+<div class="fig">
+  <svg class="wide" viewBox="0 0 880 240" role="img" aria-label={label} font-size="14">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      {[52, 78, 104, 130].map((y) => <path d={`M164 ${y}H470`} />)}
+      <path d="M470 65H748" />
+      <path d="M470 91H560Q581 91 581 110Q581 130 602 130H748" />
+      <path d="M470 117H490Q516 117 516 143V166Q516 192 542 192H748" stroke="var(--local)" />
+    </g>
+    <rect x="463" y="38" width="14" height="106" rx="7" fill="currentColor"></rect>
+    {tenants.map((t, i) => <text x="36" y={57 + i * 26}>{t}</text>)}
+    <text x="764" y="70">Claude 구독</text>
+    <text x="764" y="135">Codex 구독</text>
+    <text x="764" y="197">로컬 모델</text>
+  </svg>
+  <svg class="narrow" viewBox="0 0 350 210" role="img" aria-label={label} font-size="13">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      {[36, 56, 76, 96].map((y) => <path d={`M20 ${y}H112`} />)}
+      <path d="M112 46H236" />
+      <path d="M112 66H146Q166 66 166 86V92Q166 112 186 112H236" />
+      <path d="M112 86H118Q138 86 138 106V156Q138 176 158 176H236" stroke="var(--local)" />
+    </g>
+    <rect x="106" y="26" width="12" height="80" rx="6" fill="currentColor"></rect>
+    <text x="248" y="51">Claude 구독</text>
+    <text x="248" y="117">Codex 구독</text>
+    <text x="248" y="181">로컬 모델</text>
+  </svg>
+</div>
+
+<style>
+  .fig { margin-top: 36px; background: var(--muted); border-radius: 12px; color: var(--brand); }
+  svg { display: block; width: 100%; }
+  text { fill: var(--foreground); font-weight: 500; }
+  .narrow { display: none; }
+  @media (width < 720px) {
+    .wide { display: none; }
+    .narrow { display: block; }
+  }
+</style>

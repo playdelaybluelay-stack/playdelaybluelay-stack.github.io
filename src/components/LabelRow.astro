@@ -1,0 +1,12 @@
+---
+interface Props {
+  label: string;
+}
+// "Education & Experience"처럼 이어진 이름은 & 앞에서 줄을 바꾼다
+const [first, ...rest] = Astro.props.label.split(" & ");
+---
+
+<section class="g blk">
+  <div class="lb"><h2>{first}{rest.map((r) => <><br />& {r}</>)}</h2></div>
+  <div><slot /></div>
+</section>

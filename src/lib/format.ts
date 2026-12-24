@@ -1,3 +1,8 @@
+// 화면에 보이는 순서다. scripts/publish.py의 ALLOWED_KINDS와 같아야 한다
+export const POST_KINDS = ["설계", "트러블슈팅", "개념", "회고"] as const;
+export const KINDS = [...POST_KINDS, "독서"] as const;
+export type Kind = (typeof KINDS)[number];
+
 // 브라우저에서도 쓰는 순수 함수. front matter의 날짜는 UTC 자정이라 UTC로만 읽는다
 const parts = (d: Date) => {
   const [year, month, day] = d.toISOString().slice(0, 10).split("-");

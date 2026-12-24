@@ -1,8 +1,5 @@
 import { getCollection, type CollectionEntry } from "astro:content";
-import { readingMinutes } from "@/lib/format";
-import type { POST_KINDS } from "@/lib/schema";
-
-export type Kind = (typeof POST_KINDS)[number] | "독서";
+import { type Kind, readingMinutes } from "@/lib/format";
 
 export interface Article {
   url: string;

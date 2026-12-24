@@ -81,15 +81,15 @@ milestones:
   <text x="488" y="448" opacity=".75">작업 단위로 실행</text>
   <g fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch-arrow)">
     <path d="M200 80 V146"/>
-    <path d="M108 400 V270"/>
+    <path d="M164 400 V270"/>
     <path d="M176 420 H216 V392 H262"/>
     <path d="M216 436 H262"/>
     <path d="M216 420 V480 H262"/>
     <path d="M544 208 H514"/>
   </g>
   <text x="212" y="118" opacity=".75">테넌트 키로 작업 등록</text>
-  <text x="120" y="300" opacity=".75">outbound pull</text>
-  <text x="120" y="318" opacity=".75">집으로 들어오는 포트 없음</text>
+  <text x="176" y="300" opacity=".75">outbound pull</text>
+  <text x="176" y="318" opacity=".75">집으로 들어오는 포트 없음</text>
 </svg>
 </div>
 
