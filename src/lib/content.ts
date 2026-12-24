@@ -24,7 +24,8 @@ const toArticle = (entry: CollectionEntry<"posts"> | CollectionEntry<"notes">): 
 };
 
 export const getEntries = async () => {
-  const published = ({ data }: { data: { draft: boolean } }) => !data.draft;
+  // npm run dev에서는 초안도 보인다
+  const published = ({ data }: { data: { draft: boolean } }) => import.meta.env.DEV || !data.draft;
   return [...(await getCollection("posts", published)), ...(await getCollection("notes", published))].map((entry) => ({
     entry,
     article: toArticle(entry),

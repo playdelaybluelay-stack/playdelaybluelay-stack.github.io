@@ -1,18 +1,17 @@
 ---
-import { type CollectionEntry, getCollection, render } from "astro:content";
+import { type CollectionEntry, getCollection } from "astro:content";
 import LabelRow from "@/components/LabelRow.astro";
+import Prose from "@/components/Prose.astro";
 import RouteFigure from "@/components/RouteFigure.astro";
 import Base from "@/layouts/Base.astro";
 import { getArticles } from "@/lib/content";
 import { formatDotted } from "@/lib/format";
-import "@/styles/prose.css";
 
 export async function getStaticPaths() {
   return (await getCollection("projects")).map((project) => ({ params: { slug: project.id }, props: { project } }));
 }
 const { project } = Astro.props as { project: CollectionEntry<"projects"> };
 const { title, description, role, result, repo, figure, milestones } = project.data;
-const { Content } = await render(project);
 const articles = (await getArticles()).filter((a) => a.project === project.id).reverse();
 const STATE = { done: "done", active: "in-progress", planned: "planned" };
 ---
@@ -24,7 +23,7 @@ const STATE = { done: "done", active: "in-progress", planned: "planned" };
     {figure === "route" && <RouteFigure />}
     {result && <LabelRow label="성과"><p class="result">{result}</p></LabelRow>}
     {role && <LabelRow label="역할과 기간"><p class="role">{role}</p></LabelRow>}
-    <div class="body sections"><Content /></div>
+    <div class="body sections"><Prose entry={project} /></div>
     {
       milestones.length > 0 && (
         <LabelRow label="Milestones">

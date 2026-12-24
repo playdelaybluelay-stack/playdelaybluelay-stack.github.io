@@ -22,6 +22,7 @@ test("읽는 시간은 공백을 뺀 글자 500자에 1분이고 최소 1분이�
 });
 
 test("태그 주소", () => {
+  expect(tagSlug("네트워크".normalize("NFD"))).toBe("네트워크");
   expect(tagSlug("네트워크/기초 이론")).toBe("네트워크-기초-이론");
   expect(tagSlug("AWS")).toBe("aws");
 });

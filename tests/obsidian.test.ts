@@ -147,7 +147,7 @@ describe("글자 그대로 보여야 하는 것", () => {
 });
 
 test("점검 노트에 기호가 남지 않는다", async () => {
-  const b = await dom(readFileSync("tests/fixtures/syntax.md", "utf8"));
+  const b = await dom(readFileSync("tests/fixtures/content/posts/syntax/index.md", "utf8").split("---\n").slice(2).join("---\n"));
   b.querySelectorAll("pre, code, .katex").forEach((e) => e.remove());
   expect(b.textContent).not.toMatch(/==|\^\[|\[!|\$|\^[a-z]/);
   expect(b.querySelectorAll("table, input[type=checkbox], del, hr, blockquote, ol, em").length).toBeGreaterThan(6);

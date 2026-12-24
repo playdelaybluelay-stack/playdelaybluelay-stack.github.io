@@ -6,10 +6,10 @@
 .body > h3 { font-size: 16px; font-weight: 650; margin-top: 28px; }
 .body > h4 { font-size: 15.5px; font-weight: 650; margin-top: 24px; }
 .body > :is(h2, h3, h4) + * { margin-top: 8px; }
-.body > :first-child, .body > .block-id:first-child + * { margin-top: 0; }
+.body > :first-child, .body > :is(link, .block-id):first-child + * { margin-top: 0; }
 .body .block-id { scroll-margin-top: 24px; }
 
-.body a:not(.tag) { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.body a:not(.tag, [data-footnote-ref], [data-footnote-backref]) { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .body a:not(.tag):hover { text-decoration-thickness: 2px; }
 .body .tag { color: var(--brand); }
 .body .tag:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -30,7 +30,6 @@
 .body ol > li::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .body .task-list-item { padding-left: 25px; }
 .body .task-list-item input { accent-color: var(--brand); position: absolute; left: 0; top: 0.45em; width: 15px; height: 15px; margin: 0; }
-.body .task-list-item li { padding-left: 25px; }
 
 /* 콜아웃과 접기 */
 .body :is(.callout, details) { border: 1px solid var(--border); border-radius: 8px; padding: 13px 18px; font-size: 15px; line-height: 1.75; }
@@ -67,14 +66,14 @@
 .body img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 .body .katex-display { overflow: auto hidden; padding: 6px 0; }
 .body .mermaid { background: var(--muted); border-radius: 10px; padding: 16px; overflow-x: auto; }
-.body .mermaid svg { display: block; margin-inline: auto; max-width: 100%; height: auto; }
+.body .mermaid svg { display: block; margin-inline: auto; height: auto; }
 .body .diagram { overflow-x: auto; }
 .body .diagram svg { display: block; width: 100%; min-width: 600px; }
 
 /* 각주 */
 .body .footnotes { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 40px; color: var(--muted-foreground); }
 .body .footnotes :is(li, p) { font-size: 14px; }
-.body :is(sup, .data-footnote-backref) a, .body .data-footnote-backref { text-decoration: none; color: var(--brand); }
+.body :is([data-footnote-ref], [data-footnote-backref]) { color: var(--brand); }
 .body sup a { padding: 0 2px; }
 
 @media print { .body .copy { display: none; } }

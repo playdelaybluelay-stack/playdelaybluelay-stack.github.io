@@ -1,3 +1,13 @@
+---
+title: "문법 점검: 모든 문법을 담은 글"
+description: "테스트에서만 쓰는 글. 배포되지 않는다."
+date: 2026-12-18
+category: "설계"
+tags: ["점검/문법", "AWS"]
+project: "llm-gateway"
+milestone: "M1"
+---
+
 본문에는 **굵게**, *기울임*, ~~취소선~~, ==형광펜==, `인라인 코드`를 쓴다.
 한 줄 줄바꿈도 그대로 보인다. 인라인 각주^[각주 **안의** 굵게]와 일반 각주[^1], #점검/문법 태그도 있다. ^first
 
@@ -81,5 +91,7 @@ graph LR
 <details><summary>HTML로 쓴 접기</summary>안쪽 내용</details>
 
 누르는 키는 <kbd>Ctrl</kbd>이다.
+
+![크기를 줄인 그림|300](./picture.png)
 
 https://docs.example.com/very/long/path/that/keeps/going/without/any/break/at/all/and/then/some/more
