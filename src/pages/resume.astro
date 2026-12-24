@@ -1,0 +1,77 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import source from "@/content/resume.md?raw";
+import Base from "@/layouts/Base.astro";
+import { parseResume } from "@/lib/resume";
+import { site } from "@/lib/site";
+
+const sections = parseResume(source);
+---
+
+<Base title="Resume" description={`${site.author}의 이력서`} active="resume">
+  <div class="in pg">
+    <div class="top">
+      <div>
+        <h1>{site.author}</h1>
+        <p class="contact">
+          <a href={`mailto:${site.email}`}>{site.email}</a>, <a href={site.github}>{site.github.replace("https://", "")}</a>
+        </p>
+      </div>
+      <button type="button" data-print class={buttonVariants()}>PDF로 저장</button>
+    </div>
+    {
+      sections.map(({ title, blocks }) => {
+        const [first, ...rest] = title.split(" & ");
+        return (
+          <section class="g cv">
+            <h2>{first}{rest.map((r) => <><br />& {r}</>)}</h2>
+            <div>
+              {blocks.map((b) =>
+                b.type === "item" ? (
+                  <h3><span>{b.title}</span>{b.period && <small>{b.period}</small>}</h3>
+                ) : b.type === "list" ? (
+                  <ul>{b.items.map((i) => <li>{i}</li>)}</ul>
+                ) : (
+                  <p>{b.text}</p>
+                ),
+              )}
+            </div>
+          </section>
+        );
+      })
+    }
+  </div>
+</Base>
+
+<script>
+  document.querySelector("[data-print]")!.addEventListener("click", () => print());
+</script>
+
+<style>
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 36px; }
+  .contact { margin-top: 6px; font-size: 14px; color: var(--muted-foreground); }
+  .contact a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  .cv { border-top: 1px solid var(--border); padding: 22px 0; }
+  h2 { font-size: 14px; font-weight: 650; line-height: 26px; }
+  h3 { display: flex; justify-content: space-between; gap: 12px; font-size: 15.5px; font-weight: 630; line-height: 26px; letter-spacing: -0.015em; }
+  small { font-size: 13px; font-weight: 450; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cv :is(p, li) { font-size: 14.5px; line-height: 1.7; }
+  .cv * + h3 { margin-top: 16px; }
+  li { position: relative; padding-left: 14px; }
+  li::before { content: ""; position: absolute; left: 0; top: 0.85em; width: 5px; height: 1px; background: currentColor; }
+
+  @media screen and (width < 720px) {
+    h3 { flex-direction: column; gap: 0; }
+  }
+
+  @page { size: A4; margin: 14mm 16mm; }
+  @media print {
+    .pg { width: auto; padding: 0; }
+    .top { margin-bottom: 18px; }
+    [data-print] { display: none; }
+    .cv { grid-template-columns: 96px 1fr; padding: 12px 0; break-inside: avoid; }
+    .cv :is(p, li) { font-size: 12.5px; line-height: 1.6; }
+    .cv * + h3 { margin-top: 9px; }
+  }
+</style>

@@ -31,6 +31,11 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
+/* 어떤 테마에서 인쇄해도 흰 종이에 어두운 글자로 나온다 */
+@media print {
+  :root { color-scheme: light !important; --background: #fff; --foreground: #111; --muted-foreground: #555; --border: #ddd; }
+}
+
 @theme inline {
   --font-sans: var(--font-latin), SUIT, "Apple SD Gothic Neo", sans-serif;
   --font-mono: D2Coding, ui-monospace, Menlo, monospace;
