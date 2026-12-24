@@ -1,4 +1,7 @@
-"""Obsidian 노트 중 `publish: true`인 것만 Hugo page bundle로 옮긴다.
+"""Obsidian 노트 중 `publish: true`인 것만 블로그 글(src/content)로 옮긴다.
+
+볼트를 봐야 아는 것(링크, 임베드, 첨부 이미지, 주석, 개인정보)을 여기서 처리한다.
+모양에 관한 문법은 src/lib/remark-obsidian.ts가 맡는다.
 
 python3 scripts/publish.py           미리보기
 python3 scripts/publish.py --write   파일 쓰기
@@ -8,8 +11,10 @@ import json
 import re
 import shutil
 import sys
+import unicodedata
 from collections import Counter, namedtuple
 from pathlib import Path
+from urllib.parse import unquote
 
 
 class PublishError(Exception):
@@ -22,9 +27,16 @@ OUTPUT_KEYS = ("title", "date", "description", "category", "tags", "project", "m
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"}
 
 FENCE = re.compile(r"^\s*(```|~~~)")
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n).)*?[^`])\1(?!`)", re.S)
 COMMENT = re.compile(r"%%.*?%%", re.S)
 EMBED = re.compile(r"!\[\[([^\]]+)\]\]")
-WIKILINK = re.compile(r"\[\[([^\]]+)\]\]")
+WIKILINK = re.compile(r"(?<!!)\[\[([^\]]+)\]\]")
+MD_IMAGE = re.compile(r'!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)')
+MD_NOTE_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(<?([^)\s>#]+\.md)(#[^)\s>]*)?>?\)")
+FOOTNOTE = re.compile(r"\[\^([^\]\s]+)\]")
+TAG = re.compile(r"(?:^|(?<=\s))#([\w/-]+)", re.M)
+HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+BLOCK_EMBED = re.compile(r"([ \t>]*)((?:[-*+]|\d+[.)])[ \t]+)?!\[\[([^\]]+)\]\][ \t]*")
 
 
 # ---- front matter ----
@@ -81,7 +93,7 @@ def to_front_matter(meta: dict, fallback_title: str) -> str:
     values = dict(meta)
     values["title"] = meta.get("title") or fallback_title
     values["date"] = meta.get("published")
-    values["category"] = meta.get("kind")  # Hugo에서 kind는 예약어라 이름을 바꿔 쓴다
+    values["category"] = meta.get("kind")
     out = ["---"]
     for key in OUTPUT_KEYS:
         v = values.get(key)
@@ -135,69 +147,253 @@ def check_safety(text: str, denylist: list[str], allowed_emails: set[str]) -> li
 
 # ---- body ----
 
+def _nfc(s: str) -> str:
+    # 파일 이름의 한글은 자모가 풀려 저장돼 있을 수 있다
+    return unicodedata.normalize("NFC", s)
+
+
 def heading_anchor(heading: str) -> str:
-    s = heading.strip().lower().replace(" ", "-")
-    return re.sub(r"[^\w\-]", "", s)
+    """사이트가 제목에 붙이는 id(github-slugger)와 같은 값"""
+    out = []
+    for c in heading.strip().lower():
+        category = unicodedata.category(c)
+        if c == " ":
+            out.append("-")
+        elif c == "-" or category[0] in "LM" or category in ("Nd", "Nl", "Pc"):
+            out.append(c)
+    return "".join(out)
 
 
-def _bundle_name(name: str) -> str:
-    return name.replace(" ", "-")
-
-
-def _convert_chunk(chunk, link_map, find_attachment, assets):
-    chunk = COMMENT.sub("", chunk)
-
-    def embed(m):
-        name = m.group(1).split("|")[0].strip()
-        suffix = Path(name).suffix.lower()
-        if suffix == ".excalidraw":
-            name = name + ".svg"
-            src = find_attachment(name)
-            if src is None:
-                raise PublishError(f"{m.group(1)}: Excalidraw 그림을 같은 이름의 SVG로 내보내야 한다")
-        elif suffix in IMAGE_EXTS:
-            src = find_attachment(name)
-            if src is None:
-                raise PublishError(f"이미지를 찾을 수 없다: {name}")
-        else:
-            raise PublishError(f"노트 임베드는 발행할 수 없다: ![[{m.group(1)}]]")
-        out = _bundle_name(name)
-        assets.append((src, out))
-        return f"![]({out})"
-
-    def link(m):
-        target, _, alias = m.group(1).partition("|")
-        note, _, heading = target.partition("#")
-        text = alias or note
-        url = link_map.get(note.strip())
-        if url is None:
-            return text
-        if heading:
-            url += "#" + heading_anchor(heading)
-        return f"[{text}]({url})"
-
-    chunk = EMBED.sub(embed, chunk)
-    return WIKILINK.sub(link, chunk)
-
-
-def convert_body(body: str, link_map: dict, find_attachment) -> tuple[str, list]:
-    assets, out, chunk, fence = [], [], [], None
+def _segments(body):
+    """코드 펜스 안팎으로 나눈다: (코드인가, 글)"""
+    buf, fence = [], None
     for line in body.split("\n"):
         m = FENCE.match(line)
         if fence is None and m:
-            if chunk:
-                out.append(_convert_chunk("\n".join(chunk), link_map, find_attachment, assets))
-            chunk, fence = [], m.group(1)
-            out.append(line)
-        elif fence is not None:
-            out.append(line)
-            if m and m.group(1) == fence:
-                fence = None
+            if buf:
+                yield False, "\n".join(buf)
+            buf, fence = [line], m.group(1)
+        elif fence is not None and m and m.group(1) == fence:
+            yield True, "\n".join([*buf, line])
+            buf, fence = [], None
         else:
-            chunk.append(line)
-    if fence is None and chunk:
-        out.append(_convert_chunk("\n".join(chunk), link_map, find_attachment, assets))
-    return "\n".join(out), assets
+            buf.append(line)
+    if buf:
+        yield fence is not None, "\n".join(buf)
+
+
+def _outside_code(body, fn):
+    """코드 밖의 글에만 fn을 적용한다"""
+    out = []
+    for is_code, text in _segments(body):
+        if not is_code:
+            held = []
+
+            def hold(m):
+                held.append(m.group(0))
+                return f"\0{len(held) - 1}\0"
+
+            text = fn(INLINE_CODE.sub(hold, text))
+            text = re.sub(r"\0(\d+)\0", lambda m: held[int(m.group(1))], text)
+        out.append(text)
+    return "\n".join(out)
+
+
+def _strip_comments(body):
+    def strip(text):
+        text = COMMENT.sub("", text)
+        if "%%" in text:
+            raise PublishError("닫히지 않은 %% 주석이 있다")
+        return text
+    return _outside_code(body, strip)
+
+
+def inline_tags(body: str) -> list[str]:
+    found = []
+
+    def collect(text):
+        for tag in TAG.findall(text):
+            if re.search(r"[^\d/_-]", tag) and tag not in found:
+                found.append(tag)
+        return text
+    _outside_code(body, collect)
+    return found
+
+
+def _headings(body):
+    """(줄 번호, 수준, id). 같은 제목이 또 나오면 사이트처럼 번호를 붙인다"""
+    out, seen, n = [], Counter(), 0
+    for is_code, text in _segments(body):
+        for line in text.split("\n"):
+            m = None if is_code else HEADING.match(line)
+            if m:
+                title = re.sub(r"\s\^[A-Za-z0-9-]+$", "", m.group(2))
+                title = WIKILINK.sub(lambda w: w.group(1).split("|")[-1], title)
+                title = re.sub(r"\[([^\]]*)\]\([^)]*\)|<[^>]+>", lambda w: w.group(1) or "", title)
+                slug = heading_anchor(title)
+                out.append((n, len(m.group(1)), f"{slug}-{seen[slug]}" if seen[slug] else slug))
+                seen[slug] += 1
+            n += 1
+    return out
+
+
+def _find_heading(body, heading):
+    # Obsidian은 링크를 만들 때 제목의 일부 기호를 빼므로 글자만 비교한다
+    def key(slug):
+        return slug.replace("-", "")
+    return next((h for h in _headings(body) if key(h[2]) == key(heading_anchor(heading))), None)
+
+
+def _anchor(body, heading):
+    if heading.startswith("^"):
+        return heading
+    found = _find_heading(body, heading) if body else None
+    return found[2] if found else heading_anchor(heading)
+
+
+def _excerpt(body, heading, label):
+    """임베드한 제목이나 블록만 잘라 낸다"""
+    lines = body.split("\n")
+    if not heading.startswith("^"):
+        found = _find_heading(body, heading)
+        if found:
+            start, level, _ = found
+            end = next((n for n, lv, _ in _headings(body) if n > start and lv <= level), len(lines))
+            return "\n".join(lines[start:end])
+    else:
+        mark = re.compile(rf"(?:^|[ \t]+)\{heading}[ \t]*$", re.M)
+        paragraphs = [p for p in re.split(r"\n[ \t]*\n", body) if p.strip()]
+        for i, paragraph in enumerate(paragraphs):
+            if mark.search(paragraph):
+                line = next(x for x in paragraph.split("\n") if mark.search(x))
+                if re.match(r"\s*(?:[-*+]|\d+[.)])\s", line):
+                    return mark.sub("", line).strip()
+                return mark.sub("", paragraph).strip() or (paragraphs[i - 1] if i else "")
+    raise PublishError(f"임베드한 위치를 찾을 수 없다: ![[{label}]]")
+
+
+def _split_target(raw):
+    """'폴더/노트#제목|별칭' → (노트, 제목, 별칭). 표 안에서는 |를 \\|로 쓴다"""
+    target, _, alias = raw.replace("\\|", "|").partition("|")
+    note, _, heading = target.partition("#")
+    return _nfc(note.strip()).rsplit("/", 1)[-1], heading.rsplit("#", 1)[-1].strip(), alias.strip()
+
+
+class _Converter:
+    def __init__(self, link_map, find_attachment, notes):
+        self.link_map, self.find_attachment, self.notes = link_map, find_attachment, notes
+        self.assets = []
+
+    def attach(self, name, label):
+        name = _nfc(name).rsplit("/", 1)[-1]
+        if name.lower().endswith(".excalidraw"):
+            name += ".svg"
+            missing = f"{label}: Excalidraw 그림을 같은 이름의 SVG로 내보내야 한다"
+        else:
+            missing = f"이미지를 찾을 수 없다: {name}"
+        src = self.find_attachment(name)
+        if src is None:
+            raise PublishError(missing)
+        asset = (src, re.sub(r"[ ()]", "-", name))
+        if asset not in self.assets:
+            self.assets.append(asset)
+        return f"./{asset[1]}"
+
+    def convert(self, body, stack, url):
+        """url은 이 본문이 원래 있는 주소다. 발행하는 글 자신이면 빈 문자열"""
+        body = _strip_comments(body)
+        return _outside_code(body, lambda text: self.chunk(text, body, stack, url))
+
+    def chunk(self, text, body, stack, url):
+        def is_image(name):
+            return Path(name).suffix.lower() in IMAGE_EXTS | {".excalidraw"}
+
+        def md_image(m):
+            name = unquote(m.group(2))
+            if re.match(r"[a-zA-Z][\w+.-]*:|/", name) or not is_image(name):
+                return m.group(0)
+            return f"![{m.group(1)}]({self.attach(name, name)})"
+
+        def image(m):
+            name, _, alias = m.group(1).replace("\\|", "|").partition("|")
+            if not is_image(name.strip()):
+                return m.group(0)
+            alt, _, size = alias.rpartition("|")
+            if not re.fullmatch(r"\d+(?:x\d+)?", size.strip()):
+                alt, size = alias, ""
+            bar = "\\|" if "\\|" in m.group(1) else "|"
+            return f"![{alt}{bar + size.strip() if size else ''}]({self.attach(name.strip(), m.group(1))})"
+
+        def link(note, heading, alias):
+            label = alias or note or heading.lstrip("^")
+            target = url if not note else self.link_map.get(note)
+            if target is None:
+                return label
+            if heading:
+                target += "#" + _anchor(self.notes.get(note, ("", None))[0] if note else body, heading)
+            return f"[{label}]({target})"
+
+        def md_link(m):
+            if re.match(r"[a-zA-Z][\w+.-]*:|/", m.group(2)):
+                return m.group(0)
+            note = _nfc(unquote(m.group(2))).removesuffix(".md").rsplit("/", 1)[-1]
+            return link(note, unquote(m.group(3) or "").rsplit("#", 1)[-1], m.group(1))
+
+        text = MD_IMAGE.sub(md_image, text)
+        text = EMBED.sub(image, text)
+        text = WIKILINK.sub(lambda m: link(*_split_target(m.group(1))), text)
+        text = MD_NOTE_LINK.sub(md_link, text)
+        return self.embeds(text, stack)
+
+    def embeds(self, text, stack):
+        """펼친 노트가 인용이나 목록 안에 있으면 줄마다 같은 앞머리를 붙인다"""
+        out, lines = [], text.split("\n")
+        for i, line in enumerate(lines):
+            m = BLOCK_EMBED.fullmatch(line)
+            if not m:
+                out.append(EMBED.sub(lambda e: f"\n\n{self.note(e.group(1), stack)}\n\n", line))
+                continue
+            prefix, bullet, target = m.group(1), m.group(2) or "", m.group(3)
+            inner = self.note(target, stack).split("\n")
+            if not bullet and out and out[-1].strip(" \t>"):
+                out.append(prefix.rstrip())
+            rest = prefix + " " * len(bullet)
+            out.append(prefix + bullet + inner[0])
+            out += [(rest + x) if x else rest.rstrip() for x in inner[1:]]
+            if i + 1 < len(lines) and lines[i + 1].strip(" \t>"):
+                out.append(prefix.rstrip())
+        return "\n".join(out)
+
+    def note(self, raw, stack):
+        name, heading, _ = _split_target(raw)
+        if name not in self.notes:
+            raise PublishError(f"공개하지 않은 노트나 지원하지 않는 파일은 펼칠 수 없다: ![[{raw}]]")
+        body, problem = self.notes[name]
+        if problem:
+            raise PublishError(f"펼칠 노트 {name}에 문제가 있다: {problem}")
+        if name in stack:
+            raise PublishError("노트가 서로를 펼치고 있다: " + " → ".join([*stack, name]))
+        body = _strip_comments(body)
+        url = self.link_map.get(name, "")
+        part = _excerpt(body, heading, raw) if heading else body
+        if heading:
+            # 잘라 낸 부분이 쓰는 각주의 설명도 함께 옮긴다
+            for key in dict.fromkeys(FOOTNOTE.findall(part)):
+                definition = re.search(rf"^\[\^{re.escape(key)}\]:.*$", body, re.M)
+                if definition and definition.group(0) not in part:
+                    part += f"\n\n{definition.group(0)}"
+        # 두 글의 각주 번호가 섞이지 않게 노트 이름을 붙인다
+        mark = url.strip("/").rsplit("/", 1)[-1] or heading_anchor(name)
+        part = _outside_code(part, lambda t: FOOTNOTE.sub(lambda m: f"[^{mark}-{m.group(1)}]", t))
+        # 제목 링크는 잘라 내기 전의 노트를 기준으로 찾는다
+        converted = _outside_code(part, lambda t: self.chunk(t, body, (*stack, name), url))
+        return converted.strip("\n").rstrip()
+
+
+def convert_body(body: str, link_map: dict, find_attachment, notes: dict | None = None, name: str = "") -> tuple[str, list]:
+    """notes는 펼칠 수 있는 노트다: {이름: (본문, 문제나 None)}"""
+    converter = _Converter(link_map, find_attachment, notes or {})
+    return converter.convert(body, (name,) if name else (), ""), converter.assets
 
 
 # ---- sync ----
@@ -210,8 +406,8 @@ DEFAULT_VAULT = Path.home() / "Library/Mobile Documents/iCloud~md~obsidian/Docum
 SITE = Path(__file__).resolve().parent.parent
 
 
-def allowed_emails(hugo_toml: Path) -> set[str]:
-    m = re.search(r'^\s*email\s*=\s*"([^"]+)"', hugo_toml.read_text(encoding="utf-8"), re.M)
+def allowed_emails(site_ts: Path) -> set[str]:
+    m = re.search(r'^\s*email:\s*"([^"]+)"', site_ts.read_text(encoding="utf-8"), re.M)
     return {m.group(1)} if m else set()
 
 
@@ -238,6 +434,15 @@ def _validate(meta):
     return section, errors
 
 
+def _merge_tags(tags, inline):
+    """본문에 쓴 #태그도 태그 페이지가 생기도록 front matter에 합친다"""
+    merged = []
+    for tag in [*([tags] if isinstance(tags, str) else tags or []), *inline]:
+        if str(tag).casefold() not in (str(t).casefold() for t in merged):
+            merged.append(tag)
+    return merged
+
+
 def _is_generated(bundle):
     index = bundle / "index.md"
     return index.exists() and "\ngenerated: obsidian\n" in index.read_text(encoding="utf-8")
@@ -258,7 +463,7 @@ def plan_actions(vault: Path, content_dir: Path, allowed: set[str]) -> list:
     files = list(_vault_files(vault))
     by_name = {}
     for f in files:
-        by_name.setdefault(f.name, f)
+        by_name.setdefault(_nfc(f.name), f)
 
     notes, actions = [], []
     for path in files:
@@ -286,21 +491,25 @@ def plan_actions(vault: Path, content_dir: Path, allowed: set[str]) -> list:
         if counts[n["slug"]] > 1:
             others = ", ".join(m["path"].name for m in notes if m["slug"] == n["slug"])
             n["errors"].append(f"slug가 겹친다: {others}")
-    link_map = {n["path"].stem: f"/{n['section']}/{n['slug']}/" for n in notes if not n["errors"]}
+        n["unsafe"] = check_safety(n["text"], denylist, allowed)
+    valid = [n for n in notes if not n["errors"]]
+    link_map = {_nfc(n["path"].stem): f"/{n['section']}/{n['slug']}/" for n in valid if not n["unsafe"]}
+    bodies = {_nfc(n["path"].stem): (n["body"], "; ".join(n["unsafe"]) or None) for n in valid}
 
     for n in notes:
         bundle = content_dir / n["section"] / n["slug"]
-        errors = list(n["errors"]) + check_safety(n["text"], denylist, allowed)
+        errors = n["errors"] + n["unsafe"]
         if bundle.exists() and not _is_generated(bundle):
             errors.append("같은 이름의 번들을 사람이 직접 썼다. 덮어쓰지 않는다")
         out_files = {}
         if not errors:
             try:
-                body, assets = convert_body(n["body"], link_map, by_name.get)
+                body, assets = convert_body(n["body"], link_map, by_name.get, bodies, _nfc(n["path"].stem))
             except PublishError as e:
                 errors.append(str(e))
             else:
-                out_files["index.md"] = (to_front_matter(n["meta"], n["path"].stem) + "\n" + body).encode("utf-8")
+                meta = {**n["meta"], "tags": _merge_tags(n["meta"].get("tags"), inline_tags(body))}
+                out_files["index.md"] = (to_front_matter(meta, n["path"].stem) + "\n" + body).encode("utf-8")
                 for src, name in assets:
                     out_files[name] = src.read_bytes()
         if errors:
@@ -338,17 +547,15 @@ def apply_actions(actions: list) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Obsidian 노트를 Hugo 글로 옮긴다. 기본은 미리보기.")
+    ap = argparse.ArgumentParser(description="Obsidian 노트를 블로그 글로 옮긴다. 기본은 미리보기.")
     ap.add_argument("--vault", type=Path, default=DEFAULT_VAULT)
-    ap.add_argument("--content", type=Path, default=SITE / "content")
+    ap.add_argument("--content", type=Path, default=SITE / "src/content")
     ap.add_argument("--write", action="store_true", help="파일을 실제로 쓴다")
     args = ap.parse_args(argv)
 
     if not load_denylist(args.vault):
         print(f"경고: {args.vault / '.publish-denylist'} 이 없거나 비어 있다", file=sys.stderr)
-    hugo_toml = SITE / "hugo.toml"
-    allowed = allowed_emails(hugo_toml) if hugo_toml.exists() else set()
-    actions = plan_actions(args.vault, args.content, allowed)
+    actions = plan_actions(args.vault, args.content, allowed_emails(SITE / "src/lib/site.ts"))
     if not actions:
         print("발행할 노트 없음")
     for a in actions:
