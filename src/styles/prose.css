@@ -9,10 +9,9 @@
 .body > :first-child, .body > :is(link, .block-id):first-child + * { margin-top: 0; }
 .body .block-id { scroll-margin-top: 24px; }
 
-.body a:not(.tag, [data-footnote-ref], [data-footnote-backref]) { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.body a:not(.tag):hover { text-decoration-thickness: 2px; }
+.body a:not([data-footnote-ref]) { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.body a:hover { text-decoration-thickness: 2px; }
 .body .tag { color: var(--brand); }
-.body .tag:hover { text-decoration: underline; text-underline-offset: 4px; }
 .body mark { background: color-mix(in srgb, var(--local) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 0.15em; }
 .body a, .body code { overflow-wrap: anywhere; }
 .body :not(pre) > code, .body kbd { font-family: var(--font-mono); font-size: 0.88em; letter-spacing: 0; background: var(--muted); border-radius: 4px; padding: 0.15em 0.35em; }

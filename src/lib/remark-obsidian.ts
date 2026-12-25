@@ -293,12 +293,21 @@ function displayMath(node: Extract<Nodes, { type: "inlineMath" }>) {
   node.data = { ...node.data, hProperties: { className: ["language-math", "math-display"] } };
 }
 
+/** 할 일 체크박스에 화면 낭독기가 읽을 이름을 붙인다 */
+function rehypeTaskLabel() {
+  return (root: HastRoot) =>
+    visit(root, "element", (node) => {
+      if (node.tagName !== "input" || node.properties.type !== "checkbox") return;
+      node.properties.ariaLabel = node.properties.checked ? "완료" : "미완료";
+    });
+}
+
 /** 좁은 화면에서 표만 안쪽으로 스크롤되게 감싼다 */
 function rehypeTableWrap() {
   return (root: HastRoot) =>
     visit(root, "element", (node, index, parent) => {
       if (node.tagName !== "table") return;
-      parent!.children[index!] = { type: "element", tagName: "div", properties: { className: ["table-wrap"] }, children: [node] };
+      parent!.children[index!] = { type: "element", tagName: "div", properties: { className: ["table-wrap"], tabIndex: 0, role: "group", ariaLabel: "표" }, children: [node] };
       return SKIP;
     });
 }
@@ -306,13 +315,13 @@ function rehypeTableWrap() {
 export const markdownOptions = {
   syntaxHighlight: { type: "shiki" as const, excludeLangs: ["mermaid", "math"] },
   shikiConfig: {
-    themes: { light: "github-light" as const, dark: "github-dark" as const },
+    themes: { light: "github-light-default" as const, dark: "github-dark-default" as const },
     defaultColor: "light-dark()" as const,
   },
   gfm: true,
   // 따옴표와 줄표를 쓴 그대로 둔다
   smartypants: false,
   remarkPlugins: [remarkMath, remarkObsidian, remarkBreaks],
-  rehypePlugins: [rehypeKatex, rehypeTableWrap],
+  rehypePlugins: [rehypeKatex, rehypeTaskLabel, rehypeTableWrap],
   remarkRehype: { footnoteLabel: "각주", footnoteBackLabel: "본문으로 돌아가기" },
 };

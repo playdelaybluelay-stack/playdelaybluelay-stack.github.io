@@ -152,3 +152,32 @@ test("점검 노트에 기호가 남지 않는다", async () => {
   expect(b.textContent).not.toMatch(/==|\^\[|\[!|\$|\^[a-z]/);
   expect(b.querySelectorAll("table, input[type=checkbox], del, hr, blockquote, ol, em").length).toBeGreaterThan(6);
 });
+
+describe("접근성", () => {
+  test("할 일 체크박스는 상태를 이름으로 갖는다", async () => {
+    const b = await dom("- [x] 끝낸 일\n- [ ] 남은 일");
+    expect([...b.querySelectorAll("input")].map((i) => i.getAttribute("aria-label"))).toEqual(["완료", "미완료"]);
+  });
+
+  test("가로로 스크롤되는 표는 키보드로 움직일 수 있다", async () => {
+    const wrap = (await dom("| a | b |\n|---|---|\n| 1 | 2 |")).querySelector(".table-wrap")!;
+    expect(["tabindex", "role", "aria-label"].map((a) => wrap.getAttribute(a))).toEqual(["0", "group", "표"]);
+  });
+
+  test("코드 색은 배경과 4.5:1 이상 차이 난다", async () => {
+    const css = readFileSync("src/styles/global.css", "utf8");
+    const muted = /--muted: light-dark\((#\w{6}), (#\w{6})\)/.exec(css)!.slice(1);
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const html = await render("```yaml\nspec:\n  replicas: 2 # 주석\n```\n\n```ts\nconst a = `x${f(1)}`;\n```\n\n```diff\n- a\n+ b\n```");
+    const pairs = [...html.matchAll(/<span style="color:light-dark\((#\w{6}), ?(#\w{6})\)/g)];
+    expect(pairs.length).toBeGreaterThan(5);
+    for (const pair of pairs)
+      for (const mode of [0, 1]) {
+        const [hi, lo] = [luminance(pair[mode + 1]), luminance(muted[mode])].sort((a, b) => b - a);
+        expect((hi + 0.05) / (lo + 0.05), pair[mode + 1]).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+});

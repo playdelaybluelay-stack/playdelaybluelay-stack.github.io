@@ -44,8 +44,16 @@ async function draw() {
       const figure = document.createElement("div");
       figure.className = "mermaid";
       figure.innerHTML = svg;
-      // 좁은 화면에서는 글자가 읽힐 만큼만 줄이고 옆으로 스크롤한다
+      figure.tabIndex = 0;
+      figure.setAttribute("role", "group");
+      figure.setAttribute("aria-label", "다이어그램");
       const image = figure.querySelector("svg")!;
+      // accTitle을 쓰지 않은 다이어그램은 안에 적힌 글자를 이름으로 읽는다
+      if (!image.hasAttribute("aria-labelledby")) {
+        const labels = [...image.querySelectorAll("foreignObject, text")].map((e) => e.textContent?.trim()).filter(Boolean);
+        image.setAttribute("aria-label", labels.join(", ") || "다이어그램");
+      }
+      // 좁은 화면에서는 글자가 읽힐 만큼만 줄이고 옆으로 스크롤한다
       image.style.minWidth = `min(${image.style.maxWidth || "100%"}, 560px)`;
       block.current.replaceWith(figure);
       block.current = figure;
