@@ -1,0 +1,32 @@
+---
+import ArticleList from "@/components/ArticleList";
+import Base from "@/layouts/Base.astro";
+import { type Article, getArticles } from "@/lib/content";
+import { tagSlug } from "@/lib/tags";
+
+export async function getStaticPaths() {
+  const tags = new Map<string, { name: string; articles: Article[] }>();
+  for (const article of await getArticles()) {
+    for (const name of article.tags) {
+      const slug = tagSlug(name);
+      const found = tags.get(slug) ?? { name, articles: [] };
+      if (!found.articles.includes(article)) found.articles.push(article);
+      tags.set(slug, found);
+    }
+  }
+  return [...tags].map(([tag, props]) => ({ params: { tag }, props }));
+}
+const { name, articles } = Astro.props;
+---
+
+<Base title={`#${name}`} description={`${name} 태그가 붙은 글`} active="posts">
+  <section class="in pg">
+    <h1>#{name}</h1>
+    <h2 class="sr-only">글 목록</h2>
+    <div class="list"><ArticleList articles={articles} pageSize={20} client:idle /></div>
+  </section>
+</Base>
+
+<style>
+  .list { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 26px; }
+</style>

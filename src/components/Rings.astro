@@ -1,0 +1,55 @@
+---
+// 겹겹의 방어: 요청이 안쪽에 닿기까지 층마다 검사를 지난다
+const ANGLE = (-52 * Math.PI) / 180;
+const draw = (cx: number, cy: number, step: number, tail: number) => {
+  const at = (r: number) => ({ x: +(cx + r * Math.cos(ANGLE)).toFixed(1), y: +(cy + r * Math.sin(ANGLE)).toFixed(1) });
+  const layers = [1, 2, 3, 4, 5, 6].map((i) => ({
+    d: `M${cx - i * step} ${cy}A${i * step} ${i * step} 0 0 1 ${cx + i * step} ${cy}`,
+    opacity: (1.12 - i * 0.13).toFixed(2),
+    dot: at(i * step),
+  }));
+  const end = at(6 * step + tail);
+  return { cx, cy, layers, path: `M${end.x} ${end.y}L${cx} ${cy}` };
+};
+const views = [
+  { name: "wide", box: "0 0 1200 404", width: 1.75, dot: 3.75, core: 7, ...draw(870, 362, 52, 22) },
+  { name: "narrow", box: "0 0 390 206", width: 1.5, dot: 2.75, core: 5, ...draw(195, 182, 28, 10) },
+];
+---
+
+<div class="rings" aria-hidden="true">
+  <script is:inline>
+    try {
+      if (!sessionStorage.getItem("rings")) {
+        sessionStorage.setItem("rings", "1");
+        document.currentScript.parentElement.classList.add("play");
+      }
+    } catch {}
+  </script>
+  {
+    views.map((v) => (
+      <svg class={v.name} viewBox={v.box}>
+        <g fill="none" stroke="var(--brand)" stroke-width={v.width} stroke-linecap="round">
+          {v.layers.map((l) => <path d={l.d} opacity={l.opacity} />)}
+          <path d={`M-2000 ${v.cy}H4000`} />
+          <path class="request" pathLength="1" d={v.path} stroke="var(--local)" stroke-width="2" />
+        </g>
+        {v.layers.map((l) => <circle cx={l.dot.x} cy={l.dot.y} r={v.dot} fill="var(--local)" />)}
+        <circle cx={v.cx} cy={v.cy} r={v.core} fill="var(--brand)" />
+      </svg>
+    ))
+  }
+</div>
+
+<style>
+  .rings { pointer-events: none; }
+  svg { overflow: visible; }
+  .wide { position: absolute; top: 0; left: 50%; width: 1200px; height: 404px; margin-left: -600px; }
+  .narrow { display: none; }
+  @media (width < 720px) {
+    .wide { display: none; }
+    .narrow { display: block; width: min(100%, 480px); margin: 8px auto 0; }
+  }
+  .play .request { stroke-dasharray: 1; animation: draw 1s cubic-bezier(0.5, 0, 0.2, 1) both; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+</style>

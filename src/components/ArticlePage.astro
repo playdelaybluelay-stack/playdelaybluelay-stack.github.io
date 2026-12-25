@@ -1,0 +1,64 @@
+---
+import { type CollectionEntry, render } from "astro:content";
+import Prose from "@/components/Prose.astro";
+import Base from "@/layouts/Base.astro";
+import type { Article } from "@/lib/content";
+import { formatDate } from "@/lib/format";
+import { tagUrl } from "@/lib/tags";
+
+interface Props {
+  entry: CollectionEntry<"posts"> | CollectionEntry<"notes">;
+  article: Article;
+}
+const { entry, article } = Astro.props;
+const { headings } = await render(entry);
+const sections = headings.filter((h) => h.depth === 2 && h.slug !== "footnote-label");
+const toc = sections.length >= 4 ? sections : [];
+---
+
+<Base title={article.title} description={article.description} type="article" active="posts">
+  <article class="in pg">
+    <h1>{article.title}</h1>
+    {article.description && <p class="lead">{article.description}</p>}
+    <div class="g blk">
+      <div class="lb info">
+        <b>{article.kind}</b>
+        {entry.collection === "notes" && <p>『{entry.data.book}』, {entry.data.book_author}</p>}
+        <p><time datetime={article.date.toISOString().slice(0, 10)}>{formatDate(article.date)}</time></p>
+        <p>읽는 데 {article.minutes}분</p>
+        {article.tags.length > 0 && <p class="tags">{article.tags.map((t) => <a href={tagUrl(t)}>#{t}</a>)}</p>}
+        {
+          toc.length > 0 && (
+            <>
+              <nav class="toc" aria-label="목차">
+                <ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+              </nav>
+              <details class="toc">
+                <summary>목차</summary>
+                <ol>{toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ol>
+              </details>
+            </>
+          )
+        }
+      </div>
+      <div class="body"><Prose entry={entry} /></div>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .tags { display: flex; flex-wrap: wrap; gap: 0 10px; }
+  a:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 4px; }
+  .toc { font-size: 13.5px; line-height: 1.55; }
+  .toc li + li { margin-top: 8px; }
+  nav.toc { position: sticky; top: 28px; margin-top: 32px; max-height: calc(100vh - 56px); overflow-y: auto; }
+  details.toc { display: none; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--foreground); }
+  .toc[open] summary { margin-bottom: 10px; }
+  @media (width < 720px) {
+    .g { row-gap: 26px; }
+    nav.toc { display: none; }
+    details.toc { display: block; }
+  }
+  @media print { .toc { display: none !important; } }
+</style>

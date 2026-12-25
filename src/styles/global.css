@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face { font-family: SUIT; src: url("/fonts/SUIT-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: D2Coding; src: url("/fonts/D2Coding.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+/* 선택한 테마가 없으면 시스템 설정을 따른다. 스크립트가 막혀도 같다 */
+:root {
+  color-scheme: light dark;
+  /* 영문과 숫자 글꼴은 여기서만 바꾼다 */
+  --font-latin: "Geist Variable";
+  --background: light-dark(#fcfcfb, #161817);
+  --foreground: light-dark(#191c1a, #e9ebe8);
+  --muted: light-dark(#f4f5f3, #1e211f);
+  --muted-foreground: light-dark(#69706c, #9da49f);
+  --secondary: light-dark(#f0f1ef, #252927);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --border: light-dark(#e3e5e1, #2d322f);
+  --input: light-dark(#d3d7d2, #3d4340);
+  --ring: light-dark(#0b6157, #74cbb9);
+  --brand: light-dark(#0b6157, #74cbb9);
+  --local: light-dark(#d3942a, #e5b04c);
+  --radius: 0.5rem;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* 어떤 테마에서 인쇄해도 흰 종이에 어두운 글자로 나온다 */
+@media print {
+  :root { color-scheme: light !important; --background: #fff; --foreground: #111; --muted-foreground: #555; --border: #ddd; }
+}
+
+@theme inline {
+  --font-sans: var(--font-latin), SUIT, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: D2Coding, ui-monospace, Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --radius-md: var(--radius);
+}
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 450;
+    line-height: 1.7;
+    letter-spacing: -0.008em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  h1 { font-size: 28px; font-weight: 660; line-height: 1.42; letter-spacing: -0.035em; }
+  b, strong { font-weight: 650; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+}
+
+@layer components {
+  .skip-link { position: absolute; left: -9999px; top: 8px; z-index: 10; background: var(--foreground); color: var(--background); padding: 8px 14px; border-radius: 8px; }
+  .skip-link:focus { left: 20px; }
+
+  .in { width: min(880px, 100% - 40px); margin-inline: auto; }
+  /* 왼쪽 176px은 이름과 정보, 오른쪽 680px은 내용 */
+  .g { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: 24px; }
+  .pg { padding-top: 64px; }
+  .lead { color: var(--muted-foreground); margin-top: 12px; font-size: 16px; }
+
+  .s { padding-top: 72px; scroll-margin-top: 0; }
+  .s > h2 { font-size: 14px; font-weight: 650; line-height: 27px; }
+  .blk { border-top: 1px solid var(--border); padding-top: 26px; margin-top: 30px; }
+  :is(h1, .lead, .fig) + .blk { margin-top: 40px; }
+  .lb { color: var(--muted-foreground); font-size: 14px; line-height: 27px; }
+  .lb :is(h2, b) { display: block; font-size: inherit; font-weight: 650; color: var(--foreground); }
+
+  .row { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 30px; }
+  li:last-child > .row { padding-bottom: 0; }
+  .row h3 { font-size: 17px; font-weight: 600; line-height: 27px; letter-spacing: -0.022em; text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 1px; transition: text-decoration-color 0.15s; }
+  .row:hover h3 { text-decoration-color: currentColor; }
+  .row p { font-size: 14.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .row small { font-size: 13px; line-height: 27px; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  @media (width < 720px) {
+    h1 { font-size: 24px; }
+    .g { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+    .pg { padding-top: 36px; }
+    .s { padding-top: 52px; }
+    .row { gap: 14px; padding-bottom: 26px; }
+    .row.p { flex-direction: column-reverse; gap: 0; }
+  }
+}

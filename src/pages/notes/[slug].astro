@@ -1,0 +1,12 @@
+---
+import ArticlePage from "@/components/ArticlePage.astro";
+import { getEntries } from "@/lib/content";
+
+export async function getStaticPaths() {
+  return (await getEntries())
+    .filter(({ entry }) => entry.collection === "notes")
+    .map((props) => ({ params: { slug: props.entry.id }, props }));
+}
+---
+
+<ArticlePage {...Astro.props} />

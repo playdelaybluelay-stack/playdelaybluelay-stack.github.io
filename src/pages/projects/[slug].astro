@@ -1,0 +1,79 @@
+---
+import { type CollectionEntry, getCollection } from "astro:content";
+import LabelRow from "@/components/LabelRow.astro";
+import Prose from "@/components/Prose.astro";
+import RouteFigure from "@/components/RouteFigure.astro";
+import Base from "@/layouts/Base.astro";
+import { getArticles } from "@/lib/content";
+import { formatDotted } from "@/lib/format";
+
+export async function getStaticPaths() {
+  return (await getCollection("projects")).map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+const { project } = Astro.props as { project: CollectionEntry<"projects"> };
+const { title, description, role, result, repo, figure, milestones } = project.data;
+const articles = (await getArticles()).filter((a) => a.project === project.id).reverse();
+const STATE = { done: "done", active: "in-progress", planned: "planned" };
+---
+
+<Base title={title} description={description} type="article" active="projects">
+  <article class="in pg">
+    <h1>{title}</h1>
+    <p class="lead">{description}</p>
+    {figure === "route" && <RouteFigure />}
+    {result && <LabelRow label="성과"><p class="result">{result}</p></LabelRow>}
+    {role && <LabelRow label="역할과 기간"><p class="role">{role}</p></LabelRow>}
+    <div class="body sections"><Prose entry={project} /></div>
+    {
+      milestones.length > 0 && (
+        <LabelRow label="Milestones">
+          <ol class="ms">
+            {milestones.map((m) => (
+              <li class={m.state} aria-current={m.state === "active" ? "step" : undefined}>
+                <i />
+                <span>{m.title}</span>
+                <small>{STATE[m.state]}</small>
+                {articles.some((a) => a.milestone === m.id) && (
+                  <ul>
+                    {articles.filter((a) => a.milestone === m.id).map((a) => (
+                      <li><a href={a.url}>{a.title}</a> <small>{formatDotted(a.date)}</small></li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ol>
+        </LabelRow>
+      )
+    }
+    {repo && <LabelRow label="저장소"><p class="role body"><a href={repo}>{repo.replace("https://", "")}</a></p></LabelRow>}
+  </article>
+</Base>
+
+<style>
+  .result { font-size: 17px; font-weight: 600; letter-spacing: -0.022em; line-height: 27px; white-space: pre-line; }
+  .role { line-height: 27px; }
+
+  /* 본문의 h2는 왼쪽 칸, 나머지는 오른쪽 칸에 놓는다 */
+  .sections { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: 24px; container-type: inline-size; margin-top: 10px; }
+  .sections > :global(*) { grid-column: 2; }
+  .sections > :global(h2) { grid-column: 1; position: relative; margin-top: 30px; padding-top: 27px; font-size: 14px; font-weight: 650; line-height: 27px; letter-spacing: inherit; }
+  .sections > :global(h2::before) { content: ""; position: absolute; top: 0; left: 0; width: 100cqw; border-top: 1px solid var(--border); }
+  .sections > :global(h2 + *) { margin-top: 56px; }
+
+  .ms > li { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 12px; align-items: baseline; padding-bottom: 10px; }
+  .ms i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted-foreground); }
+  .ms .done i { background: var(--brand); border-color: var(--brand); }
+  .ms .active i { border: 2.5px solid var(--brand); }
+  .ms .active > span { font-weight: 640; }
+  .ms .planned, .ms small { color: var(--muted-foreground); }
+  .ms small { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ms ul { grid-column: 2 / -1; font-size: 14.5px; }
+  .ms ul a { text-decoration: underline; text-decoration-color: var(--brand); text-underline-offset: 4px; }
+
+  @media (width < 720px) {
+    .sections { grid-template-columns: minmax(0, 1fr); }
+    .sections > :global(*) { grid-column: 1; }
+    .sections > :global(h2 + *) { margin-top: 10px; }
+  }
+</style>

@@ -1,0 +1,78 @@
+/* 마크다운 본문. 표, 콜아웃, 접기는 shadcn의 Table, Alert, Collapsible 모양을 따른다 */
+.body > * + * { margin-top: 16px; }
+.body p { font-size: 16px; line-height: 1.85; }
+.body > :is(h2, h3, h4) { scroll-margin-top: 24px; }
+.body > h2 { font-size: 18px; font-weight: 660; letter-spacing: -0.025em; margin-top: 44px; }
+.body > h3 { font-size: 16px; font-weight: 650; margin-top: 28px; }
+.body > h4 { font-size: 15.5px; font-weight: 650; margin-top: 24px; }
+.body > :is(h2, h3, h4) + * { margin-top: 8px; }
+.body > :first-child, .body > :is(link, .block-id):first-child + * { margin-top: 0; }
+.body .block-id { scroll-margin-top: 24px; }
+
+.body a:not([data-footnote-ref]) { text-decoration: underline; text-decoration-color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.body a:hover { text-decoration-thickness: 2px; }
+.body .tag { color: var(--brand); }
+.body mark { background: color-mix(in srgb, var(--local) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 0.15em; }
+.body a, .body code { overflow-wrap: anywhere; }
+.body :not(pre) > code, .body kbd { font-family: var(--font-mono); font-size: 0.88em; letter-spacing: 0; background: var(--muted); border-radius: 4px; padding: 0.15em 0.35em; }
+.body kbd { border: 1px solid var(--border); border-bottom-width: 2px; }
+.body hr { border-color: var(--border); margin-block: 36px; }
+
+/* 목록 */
+.body li { font-size: 15.5px; line-height: 1.8; padding-left: 16px; position: relative; }
+.body li + li, .body li > :is(ul, ol) { margin-top: 6px; }
+.body li p { font-size: inherit; line-height: inherit; }
+.body li > * + p { margin-top: 8px; }
+.body ul > li:not(.task-list-item)::before { content: ""; position: absolute; left: 0; top: 0.88em; width: 6px; height: 1px; background: var(--muted-foreground); }
+.body ol { list-style: decimal; padding-left: 22px; }
+.body ol > li { padding-left: 4px; }
+.body ol > li::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.body .task-list-item { padding-left: 25px; }
+.body .task-list-item input { accent-color: var(--brand); position: absolute; left: 0; top: 0.45em; width: 15px; height: 15px; margin: 0; }
+
+/* 콜아웃과 접기 */
+.body :is(.callout, details) { border: 1px solid var(--border); border-radius: 8px; padding: 13px 18px; font-size: 15px; line-height: 1.75; }
+.body .callout { border-left: 3px solid var(--callout, var(--brand)); }
+.body .callout:is([data-callout="warning"], [data-callout="question"], [data-callout="todo"]) { --callout: var(--local); }
+.body .callout:is([data-callout="danger"], [data-callout="failure"], [data-callout="bug"]) { --callout: light-dark(#b5402f, #e58a7a); }
+.body .callout:is([data-callout="quote"], [data-callout="example"], [data-callout="abstract"]) { --callout: var(--muted-foreground); }
+.body :is(.callout-title, summary) { font-weight: 650; font-size: 15px; line-height: 1.7; }
+.body summary { cursor: pointer; }
+.body :is(.callout, details) > :not(.callout-title, summary) { margin-top: 8px; }
+.body .callout > .callout-title + * { margin-top: 2px; }
+.body :is(.callout, details) :is(p, li) { font-size: 15px; line-height: 1.75; }
+
+.body blockquote { border-left: 2px solid var(--input); padding-left: 18px; color: var(--muted-foreground); }
+.body blockquote > * + * { margin-top: 10px; }
+
+/* 표 */
+.body .table-wrap { overflow-x: auto; }
+.body table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.body :is(th, td) { text-align: left; vertical-align: top; min-width: 7em; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--border); }
+.body :is(th, td)[align="right"] { text-align: right; }
+.body :is(th, td)[align="center"] { text-align: center; }
+.body :is(th, td):last-child { padding-right: 0; }
+.body th { font-weight: 650; }
+
+/* 코드. 복사 단추는 스크립트가 붙인다 */
+.body pre { background: var(--muted) !important; border-radius: 10px; padding: 18px; overflow-x: auto; }
+.body pre code { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.7; letter-spacing: 0; overflow-wrap: normal; }
+.body .code { position: relative; }
+.body .copy { position: absolute; right: 8px; top: 8px; height: 30px; padding: 0 13px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); font-size: 13px; font-weight: 600; }
+.body .copy:hover { background: var(--secondary); }
+
+/* 그림, 수식, 다이어그램 */
+.body img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.body .katex-display { overflow: auto hidden; padding: 6px 0; }
+.body .mermaid { background: var(--muted); border-radius: 10px; padding: 16px; overflow-x: auto; }
+.body .mermaid svg { display: block; margin-inline: auto; height: auto; }
+.body .diagram { overflow-x: auto; }
+.body .diagram svg { display: block; width: 100%; min-width: 600px; }
+
+/* 각주 */
+.body .footnotes { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 40px; color: var(--muted-foreground); }
+.body .footnotes :is(li, p) { font-size: 14px; }
+.body :is([data-footnote-ref], [data-footnote-backref]) { color: var(--brand); }
+.body sup a { padding: 0 2px; }
+
+@media print { .body .copy { display: none; } }

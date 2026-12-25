@@ -62,7 +62,7 @@ class ConvertBodyTest(unittest.TestCase):
             out, assets = convert_body(
                 "![[Pasted image 2026 한글.png]]", {}, lambda n: src if n == src.name else None
             )
-        self.assertEqual(out, "![](Pasted-image-2026-한글.png)")
+        self.assertEqual(out, "![](./Pasted-image-2026-한글.png)")
         self.assertEqual(assets, [(src, "Pasted-image-2026-한글.png")])
 
     def test_missing_image_aborts(self):
@@ -75,7 +75,7 @@ class ConvertBodyTest(unittest.TestCase):
             svg.write_text("<svg/>")
             find = lambda n: svg if n == svg.name else None  # noqa: E731
             out, assets = convert_body("![[Drawing 1.excalidraw]]", {}, find)
-        self.assertEqual(out, "![](Drawing-1.excalidraw.svg)")
+        self.assertEqual(out, "![](./Drawing-1.excalidraw.svg)")
         self.assertEqual(assets, [(svg, "Drawing-1.excalidraw.svg")])
 
     def test_excalidraw_without_svg_aborts(self):
@@ -94,6 +94,118 @@ class ConvertBodyTest(unittest.TestCase):
         out, _ = convert_body("가\n%%\n여러 줄\n비밀\n%%\n나", {}, no_attachment)
         self.assertEqual(out, "가\n\n나")
 
+    def test_same_note_heading_link(self):
+        out, _ = convert_body("[[#섹션 이름]] [[#섹션 이름|여기]]\n\n## 섹션 이름", {}, no_attachment)
+        self.assertTrue(out.startswith("[섹션 이름](#섹션-이름) [여기](#섹션-이름)"))
+
+    def test_block_link(self):
+        out, _ = convert_body("[[Other#^abc|x]] [[#^def|y]]", {"Other": "/posts/other/"}, no_attachment)
+        self.assertEqual(out, "[x](/posts/other/#^abc) [y](#^def)")
+
+    def test_nested_heading_link_uses_last(self):
+        out, _ = convert_body("[[Other#가#나|x]]", {"Other": "/posts/other/"}, no_attachment)
+        self.assertEqual(out, "[x](/posts/other/#나)")
+
+    def test_duplicate_heading_link(self):
+        body = "[[#메모|x]]\n\n## 메모\n\n## 메모"
+        out, _ = convert_body(body, {}, no_attachment)
+        self.assertIn("[x](#메모)", out)
+
+    def test_heading_link_finds_real_heading(self):
+        # Obsidian은 링크에서 콜론 같은 기호를 뺀다. 굵게 표시와 블록 ID도 실제 위치에는 들어가지 않는다
+        notes = {"Other": ("## Q&A:  왜? ^id\n\n## **굵은** `코드` [링크](https://e.com)", None)}
+        links = {"Other": "/posts/other/"}
+        out, _ = convert_body("[[Other#Q&A 왜?|x]]", links, no_attachment, notes)
+        self.assertEqual(out, "[x](/posts/other/#qa--왜)")
+        out, _ = convert_body("[[Other#굵은 코드 링크|x]]", links, no_attachment, notes)
+        self.assertEqual(out, "[x](/posts/other/#굵은-코드-링크)")
+
+    def test_heading_anchor_matches_site(self):
+        # 사이트가 쓰는 github-slugger의 실제 결과
+        for heading, slug in [
+            ("Q&A: 왜?", "qa-왜"), ("v1.2 배포", "v12-배포"), ("a  b", "a--b"), ("C++와 C#", "c와-c"),
+            ("snake_case 이름", "snake_case-이름"), ("“따옴표” — 줄표", "따옴표--줄표"), ("1. 첫째, 둘째", "1-첫째-둘째"),
+            ("가·나/다", "가나다"), ("①번", "번"), ("이모지 🚀 제목", "이모지--제목"),
+        ]:
+            self.assertEqual(publish.heading_anchor(heading), slug)
+
+    def test_markdown_style_note_link(self):
+        links = {"My Note": "/posts/my-note/"}
+        out, _ = convert_body("[글](My%20Note.md#제목) [비밀](Private.md) [밖](https://e.com/a.md)", links, no_attachment)
+        self.assertEqual(out, "[글](/posts/my-note/#제목) 비밀 [밖](https://e.com/a.md)")
+
+    def test_image_size_and_alt(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "p.png"
+            src.write_bytes(b"x")
+            find = {"p.png": src}.get
+            for md, want in [
+                ("![[p.png|300]]", "![|300](./p.png)"), ("![[p.png|300x200]]", "![|300x200](./p.png)"),
+                ("![[p.png|설명]]", "![설명](./p.png)"), ("![[p.png|설명|300]]", "![설명|300](./p.png)"),
+                ("![[sub/p.png]]", "![](./p.png)"), ("![설명|300](sub/p.png)", "![설명|300](./p.png)"),
+                ("![밖](https://e.com/p.png)", "![밖](https://e.com/p.png)"),
+            ]:
+                self.assertEqual(convert_body(md, {}, find)[0], want)
+            self.assertEqual(convert_body("![[p.png]] ![[p.png]]", {}, find)[1], [(src, "p.png")])
+
+    def test_embed_published_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "p.png"
+            src.write_bytes(b"x")
+            notes = {"Other": ("첫 줄\n\n```\n[[x]]\n```\n\n![[p.png]] %%비밀%%", None)}
+            out, assets = convert_body("앞\n![[Other]]\n뒤", {}, {"p.png": src}.get, notes)
+            self.assertEqual(out, "앞\n\n첫 줄\n\n```\n[[x]]\n```\n\n![](./p.png)\n\n뒤")
+            self.assertEqual(assets, [(src, "p.png")])
+
+    def test_embed_section_and_block(self):
+        body = "머리\n\n## 가\n가 내용\n\n### 가의 하위\n```\n## 코드\n```\n\n## 나\n나 내용\n\n한 문단 ^id\n\n끝"
+        notes = {"Other": (body, None)}
+        out, _ = convert_body("![[Other#가]]", {}, no_attachment, notes)
+        self.assertEqual(out, "## 가\n가 내용\n\n### 가의 하위\n```\n## 코드\n```")
+        out, _ = convert_body("![[Other#^id]]", {}, no_attachment, notes)
+        self.assertEqual(out, "한 문단")
+        with self.assertRaises(PublishError):
+            convert_body("![[Other#없는 제목]]", {}, no_attachment, notes)
+
+    def test_embed_inside_callout_keeps_prefix(self):
+        notes = {"Other": ("가\n\n나", None)}
+        out, _ = convert_body("> [!note] 제목\n> ![[Other]]", {}, no_attachment, notes)
+        self.assertEqual(out, "> [!note] 제목\n>\n> 가\n>\n> 나")
+
+    def test_embed_links_and_footnotes_point_to_their_note(self):
+        notes = {"Other": ("[[#제목|x]] 글[^1]\n\n## 제목\n\n[^1]: 설명", None)}
+        out, _ = convert_body("내 글[^1]\n\n![[Other]]\n\n[^1]: 내 설명", {"Other": "/posts/other/"}, no_attachment, notes)
+        self.assertIn("[x](/posts/other/#제목)", out)
+        self.assertEqual(out.count("[^1]"), 2)
+        self.assertEqual(out.count("[^other-1]"), 2)
+
+    def test_embed_private_note_aborts(self):
+        with self.assertRaisesRegex(PublishError, "Private"):
+            convert_body("![[Private]]", {}, no_attachment, {"Other": ("x", None)})
+
+    def test_embed_cycle_aborts(self):
+        notes = {"A": ("![[B]]", None), "B": ("![[A]]", None)}
+        with self.assertRaisesRegex(PublishError, "A.*B"):
+            convert_body("![[B]]", {}, no_attachment, notes, name="A")
+
+    def test_embed_unsafe_note_aborts(self):
+        with self.assertRaisesRegex(PublishError, "Other"):
+            convert_body("![[Other]]", {}, no_attachment, {"Other": ("x", "줄 1: 이메일")})
+
+    def test_inline_code_untouched(self):
+        md = "`[[x]]` ``a ` %%b%%`` `![[p.png]]` `#태그`"
+        self.assertEqual(convert_body(md, {}, no_attachment)[0], md)
+        self.assertEqual(publish.inline_tags(md), [])
+
+    def test_unclosed_comment_aborts(self):
+        for md in ["앞 %% 비밀", "%%\n```\n비밀\n```\n%%", "` %%비밀 ` 더 비밀%%"]:
+            with self.assertRaises(PublishError):
+                convert_body(md, {}, no_attachment)
+
+    def test_inline_tags(self):
+        md = "#하나 글 #둘/셋, C# #1 `#코드`\n```\n#펜스\n```\n## 제목 #넷\nhttps://e.com/#다섯 #하나"
+        self.assertEqual(publish.inline_tags(md), ["하나", "둘/셋", "넷"])
+
     def test_code_fence_untouched(self):
         src = "```md\n[[x]] %% y %% ![[z]]\n```\n~~~\n[[x]]\n~~~"
         out, _ = convert_body(src, {}, no_attachment)
@@ -105,7 +217,7 @@ class FrontMatterTest(unittest.TestCase):
         fm = to_front_matter({"kind": "설계", "published": "2026-11-09", "slug": "a"}, "파일이름")
         self.assertIn('title: "파일이름"', fm)
         self.assertIn("date: 2026-11-09", fm)
-        # Hugo는 front matter의 kind를 예약어로 보고 빌드를 멈춘다(v0.144+)
+        # 노트의 kind는 블로그 스키마에서 category다
         self.assertIn('category: "설계"', fm)
         self.assertNotIn("kind:", fm)
         self.assertIn("generated: obsidian", fm)
@@ -239,6 +351,9 @@ class SyncTest(unittest.TestCase):
     def kinds(self):
         return sorted((a.kind, a.slug) for a in self.plan())
 
+    def run_write_ok(self):
+        publish.apply_actions(a for a in self.plan() if a.kind != "abort")
+
     def run_write(self):
         publish.apply_actions(self.plan())
 
@@ -347,6 +462,13 @@ class SyncTest(unittest.TestCase):
         self.write("b.md", note(slug="b", body="![[Drawing 2.svg]]"))
         self.assertEqual(self.kinds(), [("abort", "a"), ("abort", "b")])
 
+    def test_safety_checks_svg_inside_embedded_note(self):
+        # 펼친 노트가 가져온 그림도 발행본에 들어간다
+        self.svg("Drawing 1.svg", "<text>other@corp.example</text>")
+        self.write("Inner.md", note(slug="inner", body="![[Drawing 1.svg]]"))
+        self.write("Outer.md", note(slug="outer", body="![[Inner]]"))
+        self.assertEqual(self.kinds(), [("abort", "inner"), ("abort", "outer")])
+
     def test_svg_scan_ignores_non_text_parts(self):
         # 폰트 데이터나 그림 원본(payload)은 화면에 보이지 않는다
         self.deny("bar")
@@ -388,6 +510,28 @@ class SyncTest(unittest.TestCase):
         index = (self.content / "posts" / "first" / "index.md").read_text(encoding="utf-8")
         self.assertIn("[Second](/posts/second/) 참고, Secret", index)
 
+    def test_inline_tags_join_front_matter(self):
+        self.write("a.md", note(slug="a", body="본문 #새태그 #aws", extra="tags: [AWS]\n"))
+        self.run_write()
+        out = (self.content / "posts/a/index.md").read_text(encoding="utf-8")
+        self.assertIn('tags: ["AWS", "새태그"]', out)
+
+    def test_embeds_between_notes(self):
+        self.write("A.md", note(slug="a", body="![[B]]"))
+        self.write("B.md", note(slug="b", body="비 본문"))
+        self.write("C.md", note(slug="c", body="![[Bad]]"))
+        self.write("Bad.md", note(slug="bad", body="연락처 010-1234-5678"))
+        self.assertEqual(self.kinds(), [("abort", "bad"), ("abort", "c"), ("create", "a"), ("create", "b")])
+        self.run_write_ok()
+        self.assertIn("비 본문", (self.content / "posts/a/index.md").read_text(encoding="utf-8"))
+
+    def test_decomposed_korean_file_names(self):
+        import unicodedata
+        self.write(unicodedata.normalize("NFD", "한글 노트.md"), note(slug="k"))
+        self.write("A.md", note(slug="a", body="[[한글 노트]]"))
+        self.run_write()
+        self.assertIn("(/posts/k/)", (self.content / "posts/a/index.md").read_text(encoding="utf-8"))
+
     def test_images_copied_into_bundle(self):
         (self.vault / "Attachments").mkdir()
         (self.vault / "Attachments" / "그림 1.png").write_bytes(b"png")
@@ -414,8 +558,9 @@ class SyncTest(unittest.TestCase):
 
     def test_read_allowed_email(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "hugo.toml").write_text('[params]\n  email = "me@example.com"\n')
-            self.assertEqual(publish.allowed_emails(Path(d) / "hugo.toml"), {"me@example.com"})
+            (Path(d) / "site.ts").write_text('export const site = {\n  email: "me@example.com",\n};\n')
+            self.assertEqual(publish.allowed_emails(Path(d) / "site.ts"), {"me@example.com"})
+        self.assertEqual(len(publish.allowed_emails(publish.SITE / "src/lib/site.ts")), 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+---
+import { type CollectionEntry, render } from "astro:content";
+import katexCss from "katex/dist/katex.min.css?url";
+import "@/styles/prose.css";
+
+interface Props {
+  entry: CollectionEntry<"posts"> | CollectionEntry<"notes"> | CollectionEntry<"projects">;
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+// 수식과 다이어그램에 필요한 파일은 쓰는 글에서만 부른다
+const html = entry.rendered?.html ?? "";
+---
+
+{html.includes('class="katex"') && <link rel="stylesheet" href={katexCss} />}
+<Content />
+{html.includes("<pre") && <script>import "@/scripts/copy";</script>}
+{html.includes("language-mermaid") && <script>import "@/scripts/mermaid";</script>}
