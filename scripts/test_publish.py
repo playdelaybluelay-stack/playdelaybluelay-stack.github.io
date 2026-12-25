@@ -217,7 +217,7 @@ class FrontMatterTest(unittest.TestCase):
         fm = to_front_matter({"kind": "설계", "published": "2026-11-09", "slug": "a"}, "파일이름")
         self.assertIn('title: "파일이름"', fm)
         self.assertIn("date: 2026-11-09", fm)
-        # Hugo는 front matter의 kind를 예약어로 보고 빌드를 멈춘다(v0.144+)
+        # 노트의 kind는 블로그 스키마에서 category다
         self.assertIn('category: "설계"', fm)
         self.assertNotIn("kind:", fm)
         self.assertIn("generated: obsidian", fm)
