@@ -19,7 +19,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: python3 -m unittest scripts/test_publish.py
+      - run: python3 -m unittest scripts/test_publish.py scripts/test_resume_publish.py
+      # 봇은 배포에 쓰이지 않는다. PyPI가 멈춰도 배포는 되도록 PR에서만 확인한다
+      - if: github.event_name == 'pull_request'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bot"
+          "$RUNNER_TEMP/bot/bin/pip" install -q -r scripts/requirements-bot.txt
+          "$RUNNER_TEMP/bot/bin/python" -m unittest scripts/test_resume_bot.py
       - run: npm run verify
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
